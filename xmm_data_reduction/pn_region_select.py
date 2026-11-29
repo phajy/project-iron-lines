@@ -187,7 +187,7 @@ def PlotRegions(hdu, srcRegion, bgdRegions, columns, rows):
 
     return fig, ax
 
-region_header = "# Region file format: DS9 version 4.1\nimage\n"
+region_header = "# Region file format: DS9 version 4.1\nphysical\n"
 
 # Opening the image file
 hdu = fits.open(f"pn-all.fits")
