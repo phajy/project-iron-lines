@@ -38,6 +38,7 @@ DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Default parameter arguments
 OBS_ID=""
 INSTRUMENT="pn"
+FIX_PILEUP=0
 
 # pn parameters
 SOURCE_MAX=1000
@@ -46,10 +47,10 @@ MARGIN2=1
 
 # mos parameters
 SOURCE_MODE="a"
-BACK_MODE="a"
+BACK_MODE="m"
 TARGET_MODE="a"
-SRC_RAD=30
-BGD_RAD=15
+SRC_RAD=10
+BGD_RAD=5
 
 # Reading inputs
 while [ "$1" != "" ]; do
@@ -94,6 +95,10 @@ while [ "$1" != "" ]; do
         shift
         BGD_RAD=$1
         ;;
+    --fix-pileup)
+        shift
+        FIX_PILEUP=1
+        ;;
     -h | --help)
         usage # run usage function
         ;;
@@ -105,6 +110,23 @@ while [ "$1" != "" ]; do
     esac
     shift
 done
+
+# Printing info
+echo ""
+echo ""
+echo "Running "$0" for observation ID "$OBS_ID" using instrument "$INSTRUMENT" with parameters: "
+
+if [ "$INSTRUMENT" == "pn" ]; then
+    echo "source-max = "$SOURCE_MAX""
+    echo "margin 1   = "$MARGIN1""
+    echo "margin 2   = "$MARGIN2""
+else
+    echo "source-mode    = "$SOURCE_MODE""
+    echo "back-mode      = "$BACK_MODE""
+    echo "target-mode    = "$TARGET_MODE""
+    echo "source-radius  = "$SRC_RAD""
+    echo "back-radius    = "$BGD_RAD""
+fi
 
 # Setting Environment Variables
 cd ../ODF
@@ -121,9 +143,9 @@ cd ../PROC
 mapfile -t GTIFilters < GTIFilters.txt
 
 # Selecting the correct filtering expression
-if [ $INSTRUMENT=="pn" ]; then
+if [ "$INSTRUMENT" == "pn" ]; then
     export GTIExpression="${GTIFilters[0]}"
-elif [ $INSTRUMENT=="mos1" ]; then
+elif [ "$INSTRUMENT" == "mos1" ]; then
     export GTIExpression="${GTIFilters[1]}"
 else
     export GTIExpression="${GTIFilters[2]}"
@@ -142,13 +164,11 @@ evselect table="$INSTRUMENT"_filt.fits filtertype=expression filteredset="$INSTR
 # Creating an attitude file
 atthkgen atthkset=attitude.fits
 
-if [ $INSTRUMENT=="pn" ]; then
+if [ $INSTRUMENT == "pn" ]; then
     export BINSIZE=82
 else
     export BINSIZE=22
 fi
-
-echo "Bin size of "$BINSIZE" selected for "$INSTRUMENT""
 
 # Creating an image for soft X-ray detections
 evselect table="$INSTRUMENT"_filt_time.fits withimageset=yes imageset="$INSTRUMENT"-s.fits imagebinning=binSize xcolumn=X ximagebinsize=$BINSIZE ycolumn=Y yimagebinsize=$BINSIZE filtertype=expression expression='(FLAG == 0)&&(PI in [300:2000])'
@@ -167,7 +187,7 @@ eexpmap imageset="$INSTRUMENT"-h.fits attitudeset=attitude.fits eventset="$INSTR
 # ==========================================================================================
 
 # Finding the source and background regions
-if [ $INSTRUMENT=="pn" ]; then
+if [ $INSTRUMENT == "pn" ]; then
     python $DIR/pn_region_select.py $MARGIN1 $MARGIN2 $SOURCE_MAX
 else
     python $DIR/mos_region_select.py --not-interactive -i "$INSTRUMENT"-all.fits -e ""$INSTRUMENT"_expmap_2-10keV.fits" --source-radius $SRC_RAD --instrument $INSTRUMENT --target-mode $TARGET_MODE --back-mode $BACK_MODE --source-mode $SOURCE_MODE --back-radius $BGD_RAD
@@ -177,30 +197,38 @@ mapfile -t SRC_REGFILE < "$INSTRUMENT"_source.reg
 mapfile -t BGD_REGFILE < "$INSTRUMENT"_background.reg
 
 # Set region expressions as variables, replacing X, Y and R
-export SRC_REGION=${SRC_REGFILE[2]}
+export SRC_REGION="((X,Y) in "${SRC_REGFILE[2]}")"
 export BGD_REGION=""
 
 for line in "${BGD_REGFILE[@]:2}"; do
-    BGD_REGION=""$BGD_REGION""$line"||"
+    BGD_REGION="$BGD_REGION""((X,Y) in "$line")||"
 done
 BGD_REGION=${BGD_REGION::-2}
+
+if [ $FIX_PILEUP -eq 1 ]; then
+    echo "Fixing pileup..."
+    python $DIR/fix_pileup.py $SRC_REGION
+    mapfile -t PILEUP_REGFILE < "$INSTRUMENT"_fix_pileup.reg
+
+    SRC_REGION=""$SRC_REGION"!&&"${PILEUP_REGFILE[2]}""
+fi
 
 # ==========================================================================================
 # Spectrum Extraction
 # ==========================================================================================
 
-if [ $INSTRUMENT=="pn" ]; then
+if [ $INSTRUMENT == "pn" ]; then
     # Extract the Source Spectrum
-    evselect table=pn_filt_time.fits energycolumn="PI" filteredset="pn_filtered.fits" filtertype="expression" expression="((X,Y) in "$SRC_REGION")&&(FLAG==0)&&(PATTERN<=4)" spectrumset="pn_pi.fits" spectralbinsize=5 withspecranges=yes specchannelmin=0 specchannelmax=20479
+    evselect table=pn_filt_time.fits energycolumn="PI" filteredset="pn_filtered.fits" filtertype="expression" expression="$SRC_REGION""&&(FLAG==0)&&(PATTERN<=4)" spectrumset="pn_pi.fits" spectralbinsize=5 withspecranges=yes specchannelmin=0 specchannelmax=20479 > "$INSTRUMENT"_spec_log.txt
 
     # Extract the Background Spectrum
-    evselect table=pn_filt_time.fits energycolumn="PI" filteredset="bkg_filtered.fits" filtertype="expression" spectrumset="bkg_pi.fits" spectralbinsize=5 expression="((X,Y) in ("$BGD_REGION"))&&(FLAG==0)&&(PATTERN<=4)" withspecranges=yes specchannelmin=0 specchannelmax=20479
+    evselect table=pn_filt_time.fits energycolumn="PI" filteredset="bkg_filtered.fits" filtertype="expression" spectrumset="bkg_pi.fits" spectralbinsize=5 expression="$BGD_REGION""&&(FLAG==0)&&(PATTERN<=4)" withspecranges=yes specchannelmin=0 specchannelmax=20479 >> "$INSTRUMENT"_spec_log.txt
 else
     # Extract the Source Spectrum
-    evselect table="$INSTRUMENT"_filt_time.fits energycolumn="PI" filteredset=""$INSTRUMENT"_filtered.fits" filtertype="expression" expression="((X,Y) in CIRCLE("$SOURCE_REGION"))" spectrumset=""$INSTRUMENT"_pi.fits" spectralbinsize=5 withspecranges=yes specchannelmin=0 specchannelmax=11999 > "$INSTRUMENT"_spec_log.txt
+    evselect table="$INSTRUMENT"_filt_time.fits energycolumn="PI" filteredset=""$INSTRUMENT"_filtered.fits" filtertype="expression" expression="$SRC_REGION" spectrumset=""$INSTRUMENT"_pi.fits" spectralbinsize=5 withspecranges=yes specchannelmin=0 specchannelmax=11999 > "$INSTRUMENT"_spec_log.txt
 
     # Extract the Background Spectrum
-    evselect table="$INSTRUMENT"_filt_time.fits energycolumn="PI" filteredset="bkg_filtered.fits" filtertype="expression" spectrumset="bkg_pi.fits" spectralbinsize=5 expression="((X,Y) in CIRCLE("$BACKGROUND_REGION_1"))&&!((X,Y) in CIRCLE("$BACKGROUND_REGION_2"))" withspecranges=yes specchannelmin=0 specchannelmax=11999 >> "$INSTRUMENT"_spec_log.txt
+    evselect table="$INSTRUMENT"_filt_time.fits energycolumn="PI" filteredset="bkg_filtered.fits" filtertype="expression" spectrumset="bkg_pi.fits" spectralbinsize=5 expression="$BGD_REGION" withspecranges=yes specchannelmin=0 specchannelmax=11999 >> "$INSTRUMENT"_spec_log.txt
 fi
 
 # ==========================================================================================

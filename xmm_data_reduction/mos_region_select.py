@@ -99,7 +99,7 @@ def source_selector(image, exposure, target_x, target_y,
         if args.interactive:
             radius = float(input("Enter source radius in pixels: "))
         else:
-            radius = args.radius
+            radius = args.source_radius
 
         if radius <= 0 or radius > max_radius:
             raise ValueError(
@@ -435,16 +435,18 @@ if instrument not in ("mos1", "mos2"):
     raise ValueError("Please enter mos1 or mos2.")
 region_header = "# Region file format: DS9 version 4.1\nimage\n"
 
+wcsPixSize = header["CDELT1L"]
+
 with open(f"{instrument}_source.reg", "w") as regfile:
     regfile.write(region_header)
     regfile.write(
-        f"circle({target_x + 1:.3f},{target_y + 1:.3f},{source_radius:.3f})\n"
+        f"circle({wcsPixSize*(target_x + 1)},{wcsPixSize*(target_y + 1)},{wcsPixSize*source_radius})\n"
     )
 
 with open(f"{instrument}_background.reg", "w") as regfile:
     regfile.write(region_header)
     regfile.write(
-        f"circle({background_x + 1},{background_y + 1},{background_radius})\n"
+        f"circle({wcsPixSize*(background_x + 1)},{wcsPixSize*(background_y + 1)},{wcsPixSize*background_radius})\n"
     )
 
 print(f"\nSaved {instrument}_source.reg")
@@ -508,8 +510,8 @@ ax.set_xlabel("Image X (pixels)")
 ax.set_ylabel("Image Y (pixels)")
 ax.set_title("MOS1 image with selected background regions")
 ax.legend()
-# ax.set_xlim(530, 800)  
-# ax.set_ylim(530, 800)
+ax.set_xlim(950, 1300)  
+ax.set_ylim(950, 1300)
 plt.tight_layout()
 
 plt.savefig(f"{instrument}-regions.png")
