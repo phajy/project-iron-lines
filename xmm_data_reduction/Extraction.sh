@@ -8,9 +8,19 @@ function usage() {
     Options:
         -o, --obs-id:       Observation ID
         -i, --instrument:   Instrument
+
+    Options for pn:
         --source-max:       Maximum radius of source region
         --m1, --margin1:    Margin from primary flare of PSF
         --m2, --margin2:    Margin from edge of window
+
+    Options for mos:
+        --back-mode:        Mode to select the background region (m/a)
+        --source-mode:      Mode to select the source region (m/a)
+        --target-mode:      Mode to select the detected target (m/a)
+        --source-radius:    Radius for the source region
+        --back-radius:      Radius for the background region
+
 
 USAGE
     exit 1
@@ -28,9 +38,18 @@ DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Default parameter arguments
 OBS_ID=""
 INSTRUMENT="pn"
+
+# pn parameters
 SOURCE_MAX=1000
 MARGIN1=5
 MARGIN2=1
+
+# mos parameters
+SOURCE_MODE="a"
+BACK_MODE="a"
+TARGET_MODE="a"
+SRC_RAD=30
+BGD_RAD=15
 
 # Reading inputs
 while [ "$1" != "" ]; do
@@ -54,6 +73,26 @@ while [ "$1" != "" ]; do
     --m2 | --margin2)
         shift
         MARGIN2=$1
+        ;;
+    --back-mode)
+        shift
+        BACK_MODE=$1
+        ;;
+    --source-mode)
+        shift
+        SOURCE_MODE=$1
+        ;;
+    --target-mode)
+        shift
+        TARGET_MODE=$1
+        ;;
+    --source-radius)
+        shift
+        SRC_RAD=$1
+        ;;
+    --back-radius)
+        shift
+        BGD_RAD=$1
         ;;
     -h | --help)
         usage # run usage function
@@ -81,21 +120,14 @@ cd ../PROC
 
 mapfile -t GTIFilters < GTIFilters.txt
 
+# Selecting the correct filtering expression
 if [ $INSTRUMENT=="pn" ]; then
     export GTIExpression="${GTIFilters[0]}"
+elif [ $INSTRUMENT=="mos1" ]; then
+    export GTIExpression="${GTIFilters[1]}"
 else
-    echo "MOS REDUCTION NOT YET IMPLEMENTED"
-    exit 1
+    export GTIExpression="${GTIFilters[2]}"
 fi
-
-# # Selecting the correct filtering expression
-# if [ $INSTRUMENT=="pn" ]; then
-#     export GTIExpression="${GTIFilters[0]}"
-# elif [ $INSTRUMENT=="mos1" ]; then
-#     export GTIExpression="${GTIFilters[1]}"
-# else
-#     export GTIExpression="${GTIFilters[2]}"
-# fi
     
 # Creating the GTI (Good Time Interval) file for time filtering
 tabgtigen table="$INSTRUMENT"_ltcrv.fits gtiset=gtiset.fits expression=$GTIExpression
@@ -135,13 +167,23 @@ eexpmap imageset="$INSTRUMENT"-h.fits attitudeset=attitude.fits eventset="$INSTR
 # ==========================================================================================
 
 # Finding the source and background regions
-python $DIR/FindSource.py $INSTRUMENT $MARGIN1 $MARGIN2 $SOURCE_MAX
-mapfile -t regions < $INSTRUMENT-regions.txt
+if [ $INSTRUMENT=="pn" ]; then
+    python $DIR/pn_region_select.py $MARGIN1 $MARGIN2 $SOURCE_MAX
+else
+    python $DIR/mos_region_select.py --not-interactive -i "$INSTRUMENT"-all.fits -e ""$INSTRUMENT"_expmap_2-10keV.fits" --source-radius $SRC_RAD --instrument $INSTRUMENT --target-mode $TARGET_MODE --back-mode $BACK_MODE --source-mode $SOURCE_MODE --back-radius $BGD_RAD
+fi
+
+mapfile -t SRC_REGFILE < "$INSTRUMENT"_source.reg
+mapfile -t BGD_REGFILE < "$INSTRUMENT"_background.reg
 
 # Set region expressions as variables, replacing X, Y and R
-export SOURCE_REGION="${regions[0]}"
-export BACKGROUND_REGION_1="${regions[1]}"
-export BACKGROUND_REGION_2="${regions[2]}"
+export SRC_REGION=${SRC_REGFILE[2]}
+export BGD_REGION=""
+
+for line in "${BGD_REGFILE[@]:2}"; do
+    BGD_REGION=""$BGD_REGION""$line"||"
+done
+BGD_REGION=${BGD_REGION::-2}
 
 # ==========================================================================================
 # Spectrum Extraction
@@ -149,10 +191,10 @@ export BACKGROUND_REGION_2="${regions[2]}"
 
 if [ $INSTRUMENT=="pn" ]; then
     # Extract the Source Spectrum
-    evselect table=pn_filt_time.fits energycolumn="PI" filteredset="pn_filtered.fits" filtertype="expression" expression="((X,Y) in CIRCLE("$SOURCE_REGION"))&&(FLAG==0)&&(PATTERN<=4)" spectrumset="pn_pi.fits" spectralbinsize=5 withspecranges=yes specchannelmin=0 specchannelmax=20479
+    evselect table=pn_filt_time.fits energycolumn="PI" filteredset="pn_filtered.fits" filtertype="expression" expression="((X,Y) in "$SRC_REGION")&&(FLAG==0)&&(PATTERN<=4)" spectrumset="pn_pi.fits" spectralbinsize=5 withspecranges=yes specchannelmin=0 specchannelmax=20479
 
     # Extract the Background Spectrum
-    evselect table=pn_filt_time.fits energycolumn="PI" filteredset="bkg_filtered.fits" filtertype="expression" spectrumset="bkg_pi.fits" spectralbinsize=5 expression="((X,Y) in CIRCLE("$BACKGROUND_REGION_1"))||((X,Y) in CIRCLE("$BACKGROUND_REGION_2"))&&(FLAG==0)&&(PATTERN<=4)" withspecranges=yes specchannelmin=0 specchannelmax=20479
+    evselect table=pn_filt_time.fits energycolumn="PI" filteredset="bkg_filtered.fits" filtertype="expression" spectrumset="bkg_pi.fits" spectralbinsize=5 expression="((X,Y) in ("$BGD_REGION"))&&(FLAG==0)&&(PATTERN<=4)" withspecranges=yes specchannelmin=0 specchannelmax=20479
 else
     # Extract the Source Spectrum
     evselect table="$INSTRUMENT"_filt_time.fits energycolumn="PI" filteredset=""$INSTRUMENT"_filtered.fits" filtertype="expression" expression="((X,Y) in CIRCLE("$SOURCE_REGION"))" spectrumset=""$INSTRUMENT"_pi.fits" spectralbinsize=5 withspecranges=yes specchannelmin=0 specchannelmax=11999 > "$INSTRUMENT"_spec_log.txt

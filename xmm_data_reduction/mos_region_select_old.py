@@ -8,31 +8,10 @@ import subprocess
 import re
 from astropy.wcs import WCS
 from matplotlib.colors import LogNorm
-import argparse
-
-parser = argparse.ArgumentParser(
-    prog="mos_region_select.py",
-    description="Selects the source and background regions for mos instruments"
-)
-
-parser.add_argument("--interactive", action="store_true")
-parser.add_argument("--not-interactive", dest="interactive", action="store_false")
-parser.set_defaults(interactive=True)
-
-parser.add_argument("-i", "--image", default="mos1-all.fits")
-parser.add_argument("-e", "--exposure-map", default="mos1_expmap_2-10keV.fits")
-parser.add_argument("--source-mode", choices=["m","a"], default="a")
-parser.add_argument("--back-mode", choices=["m","a"], default="a")
-parser.add_argument("--source-radius", type=int, default=30)
-parser.add_argument("--back-radius", type=int, default=15)
-parser.add_argument("--target-mode", choices=["m","a"], default="a")
-parser.add_argument("--instrument", type=str, choices=["mos1", "mos2"], default="mos1")
-
-args = parser.parse_args()
 
 def source_selector(image, exposure, target_x, target_y,
     background_positions, background_radius,
-    target_area, args=args):
+    target_area):
 
     # intial  background totals, there will increase
 
@@ -88,18 +67,12 @@ def source_selector(image, exposure, target_x, target_y,
         raise ValueError("Target (centre of AGN) is too close to the edge")
 
 
-    if args.interactive:
-        mode = input(
-            "Select source radius manually or automatically? (m/a): "
-        ).strip().lower()
-    else:
-        mode = args.source_mode
+    mode = input(
+        "Select source radius manually or automatically? (m/a): "
+    ).strip().lower()
 
     if mode == "m":
-        if args.interactive:
-            radius = float(input("Enter source radius in pixels: "))
-        else:
-            radius = args.radius
+        radius = float(input("Enter source radius in pixels: "))
 
         if radius <= 0 or radius > max_radius:
             raise ValueError(
@@ -162,12 +135,8 @@ def source_selector(image, exposure, target_x, target_y,
 
     return radius   
 
-# Taking user input if interactive, taking from arguments if not
-if args.interactive:
-    imagefile = input ("Enter the name of your .fits image:")
-else:
-    imagefile = args.image
 
+imagefile = input ("Enter the name of your .fits image:")
 with fits.open(imagefile) as data: 
     image = data[0].data.astype(float)
     header = data[0].header
@@ -183,11 +152,7 @@ print("Min intensity:", image.min())
 
 #active_pixels = np.isfinite(image) & (image > 0)
 
-if args.interactive:
-    exposure_file = input("Enter the matching MOS1 exposure map filename: ")
-else:
-    exposure_file = args.exposure_map
-
+exposure_file = input("Enter the matching MOS1 exposure map filename: ")
 with fits.open(exposure_file) as data:
     exposure = data[0].data.astype(float)
 if exposure.shape != image.shape:
@@ -228,7 +193,7 @@ if source is None or len(source) == 0:
 else:
     source.sort("flux")
     source = source[::-1][:20]
-    print("y centroid:", source[0]["y_centroid"])
+    print("y centroid:", source[0]["ycentroid"])
     print("Number of detected sources:", len(source))
     print("20 brightest sources:")
     print(source)
@@ -238,12 +203,10 @@ else:
 
 #the cetral target manualy or not
 
-if args.interactive:
-    selection_mode = input(
-        "Select target automatically or manually? (a/m): "
-    ).strip().lower()
-else:
-    selection_mode = args.target_mode
+selection_mode = input(
+    "Select target automatically or manually? (a/m): "
+).strip().lower()
+
 
 if selection_mode == "a":
     target = source[0]
@@ -263,8 +226,8 @@ elif selection_mode == "m":
 else:
     raise ValueError("Please enter 'a' or 'm'.")
 
-target_x = float(target["x_centroid"])
-target_y = float(target["y_centroid"])
+target_x = float(target["xcentroid"])
+target_y = float(target["ycentroid"])
 
 print("Selected target coordinates:")
 print("X:", target_x)
@@ -346,12 +309,9 @@ print("The target lies in the area:", target_label)
 
 #now we will work on sleecting a bckgd based off of just pixels used in the "area" that the source lies within
 
-if args.interactive:
-    background_radius = int(
-        input("Enter background circle radius in pixels: ")
-    )
-else:
-    background_radius = args.back_radius
+background_radius = int(
+    input("Enter background circle radius in pixels: ")
+)
 
 if background_radius <= 0:
     raise ValueError("Background radius must be greater than zero.")
@@ -426,10 +386,7 @@ print("Radius:", source_radius, "pixels")
 
 # just relaised i forgot to addd a dfunction to save rthe regions as .reg files
 
-if args.interactive:
-    instrument = input("Which instrument used? (mos1/mos2): ").strip().lower()
-else:
-    instrument = args.instrument
+instrument = input("Which instrument used? (mos1/mos2): ").strip().lower()
 
 if instrument not in ("mos1", "mos2"):
     raise ValueError("Please enter mos1 or mos2.")
@@ -508,9 +465,7 @@ ax.set_xlabel("Image X (pixels)")
 ax.set_ylabel("Image Y (pixels)")
 ax.set_title("MOS1 image with selected background regions")
 ax.legend()
-# ax.set_xlim(530, 800)  
-# ax.set_ylim(530, 800)
+ax.set_xlim(530, 800)  
+ax.set_ylim(530, 800)
 plt.tight_layout()
-
-plt.savefig(f"{instrument}-regions.png")
-# plt.show()
+plt.show()
