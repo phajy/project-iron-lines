@@ -98,6 +98,7 @@ while [ "$1" != "" ]; do
     --back-radius)
         shift
         BGD_RAD=$1
+        ;;
     -h | --help)
         usage # run usage function
         ;;
@@ -111,7 +112,7 @@ while [ "$1" != "" ]; do
 done
 
 # Checking for empty OBS_ID
-if [ $OBS_ID == "" ]; then
+if [ "$OBS_ID" == "" ]; then
     echo "You must pass an observation ID"
     usage
     exit 1
@@ -119,7 +120,7 @@ fi
 
 export FOLDER=$(echo -n $(pwd) | tail -c 3)
 
-if [ FOLDER != "ODF" ]; then
+if [ "$FOLDER" != "ODF" ]; then
     echo "You must be in an ODF directory"
     usage
     exit 1
@@ -131,12 +132,12 @@ bash $DIR/Pipelines.sh $SIGMA
 cd ../PROC
 
 # Running image and spectrum extraction
-if [ $INSTRUMENT=="pn" ]; then
-    bash $DIR/Extraction.sh -o $OBS_ID -i $INSTRUMENT --m1 $MARGIN1 --m2 $MARGIN2 --source-max $SOURCE_MAX
-elif [ $INSTRUMENT=="all"]; then
-    bash $DIR/Extraction.sh -o $OBS_ID -i pn --m1 $MARGIN1 --m2 $MARGIN2 --source-max $SOURCE_MAX
-    bash $DIR/Extraction.sh -o $OBS_ID -i mos1 --back-mode $BACK_MODE --source-mode $SOURCE_MODE --target-mode $TARGET_MODE --source-radius $SRC_RAD --back-radius $BGD_RAD
-    bash $DIR/Extraction.sh -o $OBS_ID -i mos2 --back-mode $BACK_MODE --source-mode $SOURCE_MODE --target-mode $TARGET_MODE --source-radius $SRC_RAD --back-radius $BGD_RAD
+if [ "$INSTRUMENT" == "pn" ]; then
+    bash $DIR/Extraction.sh -o $OBS_ID -i "pn" --m1 $MARGIN1 --m2 $MARGIN2 --source-max $SOURCE_MAX
+elif [ "$INSTRUMENT" == "all" ]; then
+    bash $DIR/Extraction.sh -o $OBS_ID -i "pn" --m1 $MARGIN1 --m2 $MARGIN2 --source-max $SOURCE_MAX
+    bash $DIR/Extraction.sh -o $OBS_ID -i "mos1" --back-mode $BACK_MODE --source-mode $SOURCE_MODE --target-mode $TARGET_MODE --source-radius $SRC_RAD --back-radius $BGD_RAD
+    bash $DIR/Extraction.sh -o $OBS_ID -i "mos2" --back-mode $BACK_MODE --source-mode $SOURCE_MODE --target-mode $TARGET_MODE --source-radius $SRC_RAD --back-radius $BGD_RAD
 else
     bash $DIR/Extraction.sh -o $OBS_ID -i $INSTRUMENT --back-mode $BACK_MODE --source-mode $SOURCE_MODE --target-mode $TARGET_MODE --source-radius $SRC_RAD --back-radius $BGD_RAD
 fi

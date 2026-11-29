@@ -194,9 +194,9 @@ hdu = fits.open(f"pn-all.fits")
 
 factor = hdu[0].header["CDELT1L"]
 
-margin1 = float(sys.argv[2])
-margin2 = float(sys.argv[3])
-sourceMax = float(sys.argv[4])
+margin1 = float(sys.argv[1])
+margin2 = float(sys.argv[2])
+sourceMax = float(sys.argv[3])
 
 srcRegion, bgdRegions, rows, columns = FindRegions(hdu[0], margin1, margin2)
 
@@ -220,4 +220,4 @@ with open(f"pn_background.reg", "w") as regfile:
 
 PlotRegions(hdu, srcRegion, bgdRegions, columns, rows)
 
-plt.savefig(f"{sys.argv[1]}-regions.png")
+plt.savefig(f"pn-regions.png")
