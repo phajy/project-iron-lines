@@ -3,11 +3,14 @@
 function usage() {
     cat <<USAGE
 
-    Usage: $0 [-o OBS_ID] [-i INSTRUMENT] [--source-max SOURCE_MAX] [--m1 MARGIN1] [--m2 MARGIN2]
+    Usage: $0 [-o OBS_ID] [-i INSTRUMENT]
 
-    Options:
+    Arguments:
         -o, --obs-id:       Observation ID
         -i, --instrument:   Instrument
+
+    Options:
+        --fix-pileup:       Pass this if you want to remove a circle from the centre of the source to reduce pileup
 
     Options for pn:
         --source-max:       Maximum radius of source region
@@ -49,8 +52,8 @@ MARGIN2=1
 SOURCE_MODE="a"
 BACK_MODE="m"
 TARGET_MODE="a"
-SRC_RAD=10
-BGD_RAD=5
+SRC_RAD=30
+BGD_RAD=15
 
 # Reading inputs
 while [ "$1" != "" ]; do

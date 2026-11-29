@@ -3,12 +3,15 @@
 function usage() {
     cat <<USAGE
 
-    Usage: $0 [-o OBS_ID] [-i INSTRUMENT] [-s SIGMA]
+    Usage: $0 [-o OBS_ID] [-i INSTRUMENT]
 
-    Options:
+    Arguments:
         -o, --obs-id:       Observation ID
         -i, --instrument:   Instrument
+
+    Options:
         -s:                 GTI standard deviation
+        --fix-pileup:       Pass this if you want to remove a circle from the centre of the source to reduce pileup
 
     Options for pn:
         --source-max:       Maximum radius of source region
@@ -98,6 +101,10 @@ while [ "$1" != "" ]; do
     --back-radius)
         shift
         BGD_RAD=$1
+        ;;
+    --fix-pileup)
+        shift
+        FIX_PILEUP=1
         ;;
     -h | --help)
         usage # run usage function
