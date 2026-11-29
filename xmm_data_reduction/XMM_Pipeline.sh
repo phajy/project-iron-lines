@@ -9,9 +9,18 @@ function usage() {
         -o, --obs-id:       Observation ID
         -i, --instrument:   Instrument
         -s:                 GTI standard deviation
+
+    Options for pn:
         --source-max:       Maximum radius of source region
         --m1, --margin1:    Margin from primary flare of PSF
         --m2, --margin2:    Margin from edge of window
+
+    Options for mos:
+        --back-mode:        Mode to select the background region (m/a)
+        --source-mode:      Mode to select the source region (m/a)
+        --target-mode:      Mode to select the detected target (m/a)
+        --source-radius:    Radius for the source region
+        --back-radius:      Radius for the background region
 
 USAGE
     exit 1
@@ -28,11 +37,20 @@ DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Default parameter arguments
 OBS_ID=""
-INSTRUMENT="pn"
+INSTRUMENT="all"
 SIGMA=1.5
+
+# pn parameters
 SOURCE_MAX=1000
 MARGIN1=5
 MARGIN2=1
+
+# mos parameters
+SOURCE_MODE="a"
+BACK_MODE="a"
+TARGET_MODE="a"
+SRC_RAD=30
+BGD_RAD=15
 
 # Reading inputs
 while [ "$1" != "" ]; do
@@ -61,6 +79,25 @@ while [ "$1" != "" ]; do
         shift
         MARGIN2=$1
         ;;
+    --back-mode)
+        shift
+        BACK_MODE=$1
+        ;;
+    --source-mode)
+        shift
+        SOURCE_MODE=$1
+        ;;
+    --target-mode)
+        shift
+        TARGET_MODE=$1
+        ;;
+    --source-radius)
+        shift
+        SRC_RAD=$1
+        ;;
+    --back-radius)
+        shift
+        BGD_RAD=$1
     -h | --help)
         usage # run usage function
         ;;
@@ -94,4 +131,12 @@ bash $DIR/Pipelines.sh $SIGMA
 cd ../PROC
 
 # Running image and spectrum extraction
-bash $DIR/Extraction.sh -o $OBS_ID -i $INSTRUMENT --m1 $MARGIN1 --m2 $MARGIN2 --source-max $SOURCE_MAX
+if [ $INSTRUMENT=="pn" ]; then
+    bash $DIR/Extraction.sh -o $OBS_ID -i $INSTRUMENT --m1 $MARGIN1 --m2 $MARGIN2 --source-max $SOURCE_MAX
+elif [ $INSTRUMENT=="all"]; then
+    bash $DIR/Extraction.sh -o $OBS_ID -i pn --m1 $MARGIN1 --m2 $MARGIN2 --source-max $SOURCE_MAX
+    bash $DIR/Extraction.sh -o $OBS_ID -i mos1 --back-mode $BACK_MODE --source-mode $SOURCE_MODE --target-mode $TARGET_MODE --source-radius $SRC_RAD --back-radius $BGD_RAD
+    bash $DIR/Extraction.sh -o $OBS_ID -i mos2 --back-mode $BACK_MODE --source-mode $SOURCE_MODE --target-mode $TARGET_MODE --source-radius $SRC_RAD --back-radius $BGD_RAD
+else
+    bash $DIR/Extraction.sh -o $OBS_ID -i $INSTRUMENT --back-mode $BACK_MODE --source-mode $SOURCE_MODE --target-mode $TARGET_MODE --source-radius $SRC_RAD --back-radius $BGD_RAD
+fi
