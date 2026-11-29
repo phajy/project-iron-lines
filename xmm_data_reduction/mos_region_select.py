@@ -433,7 +433,7 @@ else:
 
 if instrument not in ("mos1", "mos2"):
     raise ValueError("Please enter mos1 or mos2.")
-region_header = "# Region file format: DS9 version 4.1\nimage\n"
+region_header = "# Region file format: DS9 version 4.1\nphysical\n"
 
 wcsPixSize = header["CDELT1L"]
 
