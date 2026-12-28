@@ -16,6 +16,7 @@ from multiprocessing import Pool
 
 import sys
 import numpy as np
+import pandas as pd 
 import gc
 
 # Removing warnings
@@ -45,11 +46,13 @@ model_library.add_library(relxillpath, relxillfile)
 
 # Observation ID and instrument for data to be looked at
 obj = "MCG-6-30-15"
-obsid = "0693781301"
+obsid = "0693781301_copy"
 instrument = "pn"
 
 # Path to the data
 path = f"/home/jq23394/Data/{obj}/{obsid}/PRODUCTS/"
+
+obsid = "0693781301"
 
 # Ensuring the BACKSCAL keyword is in the header
 with fits.open(f"{path}{obsid}_{instrument}_pi.fits", mode="update") as hdul:
@@ -137,6 +140,8 @@ fig, ax = spectrum_fit.plot_model(
     resid_kwargs={"color":"black", "markersize":0.1, "linewidth":0.7}
 )
 
+fig.savefig(f"{path}{obsid}_{instrument}_ndSpecFit.png")
+
 import ndspec.SamplingUtils as sampling
 
 # Defining the data and model used by the sampler
@@ -190,23 +195,16 @@ sampling.set_sampling_priors(spectrum_fit, my_priors)
 likelihood = sampling.mcmc_gaussian_likelihood(theta)
 print("mcmc likelihood",likelihood)
 
-import zeus
-
 # Setting the number of walkers and steps
-nwalkers = int(4*ndim)
+nwalkers = int(10*ndim)
 steps = int(1000)
 
 # Initial position of the random walkers, set to be within 1% of the best fit parameters
 pos = theta*(1+ 1e-2 * np.random.randn(nwalkers, len(theta)))
-# print(pos)
 
-print(sampling.sampling_names)
-
-with Pool(8) as pool:
-
-    slice_sampler = zeus.EnsembleSampler(nwalkers, ndim, log_prob,pool=pool)
-    slice_sampler.run_mcmc(pos, steps)
-
+# with Pool(8) as pool:
+sampler = emcee.EnsembleSampler(nwalkers, ndim, sampling.mcmc_gaussian_likelihood)#, pool=pool
+sampler.run_mcmc(pos, steps, progress=True)
 
 # Getting the correlation time
 tau = sampler.get_autocorr_time(tol=1)
@@ -216,6 +214,7 @@ thin = np.mean(tau)
 samples = sampler.get_chain(discard=int(2*thin), thin=int(0.5*thin), flat=True)
 
 labels=[
+    "nH",
     "Index1",
     "Index2",
     "Rbr",
@@ -224,11 +223,9 @@ labels=[
     "gamma",
     "logxi",
     "Afe",
-    "Ecut",
     "refl_frac",
     "norm_relxill",
-    "norm_gaussian",
-    "Sigma"
+    "norm_gaussian"
 ]
 
 # Plotting a corner plot
@@ -236,4 +233,8 @@ fig = corner.corner(samples, labels=labels, quantiles=[0.16, 0.5, 0.84], show_ti
 
 gc.collect()
 
-print(np.mean(samples, axis=0))
+fig.savefig(f"{path}{obsid}_{instrument}_corner.png")
+
+df = pd.DataFrame(data=samples, columns=labels)
+
+df.to_csv(f"{path}{obsid}_{instrument}_mcmc.csv")
