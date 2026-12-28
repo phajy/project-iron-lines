@@ -1,15 +1,17 @@
 #!/bin/bash
 
+# ==========================================================================================
+# Usage function
+# ==========================================================================================
+
 function usage() {
     cat <<USAGE
 
-    Usage: $0 [-o OBS_ID] [-i INSTRUMENT]
-
-    Arguments:
-        -o, --obs-id:       Observation ID
-        -i, --instrument:   Instrument
+    Usage: $0 [-o OBS_ID] [-i INSTRUMENT] [-s SIGMA]
 
     Options:
+        -o, --obs-id:       Observation ID
+        -i, --instrument:   Instrument
         -s:                 GTI standard deviation
         --fix-pileup:       Pass this if you want to remove a circle from the centre of the source to reduce pileup
 
@@ -28,6 +30,10 @@ function usage() {
 USAGE
     exit 1
 }
+
+# ==========================================================================================
+# User input
+# ==========================================================================================
 
 # Checking for empty input
 if [ $# -eq 0 ]; then
@@ -133,18 +139,25 @@ if [ "$FOLDER" != "ODF" ]; then
     exit 1
 fi
 
+# ==========================================================================================
+# Running the code
+# ==========================================================================================
+
 # Running pipelines
-bash $DIR/Pipelines.sh $SIGMA
+bash $DIR/Pipelines.sh > pipeline.log
+
+# Running the python script to determine GTI filters
+python $DIR/GTIFilter.py $SIGMA
 
 cd ../PROC
 
 # Running image and spectrum extraction
 if [ "$INSTRUMENT" == "pn" ]; then
-    bash $DIR/Extraction.sh -o $OBS_ID -i "pn" --m1 $MARGIN1 --m2 $MARGIN2 --source-max $SOURCE_MAX
+    bash $DIR/Extraction.sh -o $OBS_ID -i "pn" --m1 $MARGIN1 --m2 $MARGIN2 --source-max $SOURCE_MAX > pn_extraction.log
 elif [ "$INSTRUMENT" == "all" ]; then
-    bash $DIR/Extraction.sh -o $OBS_ID -i "pn" --m1 $MARGIN1 --m2 $MARGIN2 --source-max $SOURCE_MAX
-    bash $DIR/Extraction.sh -o $OBS_ID -i "mos1" --back-mode $BACK_MODE --source-mode $SOURCE_MODE --target-mode $TARGET_MODE --source-radius $SRC_RAD --back-radius $BGD_RAD
-    bash $DIR/Extraction.sh -o $OBS_ID -i "mos2" --back-mode $BACK_MODE --source-mode $SOURCE_MODE --target-mode $TARGET_MODE --source-radius $SRC_RAD --back-radius $BGD_RAD
+    bash $DIR/Extraction.sh -o $OBS_ID -i "pn" --m1 $MARGIN1 --m2 $MARGIN2 --source-max $SOURCE_MAX > pn_extraction.log
+    bash $DIR/Extraction.sh -o $OBS_ID -i "mos1" --back-mode $BACK_MODE --source-mode $SOURCE_MODE --target-mode $TARGET_MODE --source-radius $SRC_RAD --back-radius $BGD_RAD > mos1_extraction.log
+    bash $DIR/Extraction.sh -o $OBS_ID -i "mos2" --back-mode $BACK_MODE --source-mode $SOURCE_MODE --target-mode $TARGET_MODE --source-radius $SRC_RAD --back-radius $BGD_RAD > mos2_extraction.log
 else
-    bash $DIR/Extraction.sh -o $OBS_ID -i $INSTRUMENT --back-mode $BACK_MODE --source-mode $SOURCE_MODE --target-mode $TARGET_MODE --source-radius $SRC_RAD --back-radius $BGD_RAD
+    bash $DIR/Extraction.sh -o $OBS_ID -i $INSTRUMENT --back-mode $BACK_MODE --source-mode $SOURCE_MODE --target-mode $TARGET_MODE --source-radius $SRC_RAD --back-radius $BGD_RAD > "$INSTRUMENT"_extraction.log
 fi
