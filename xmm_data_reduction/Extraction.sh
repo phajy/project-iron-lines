@@ -172,7 +172,7 @@ evselect table="$INSTRUMENT"_filt_time.fits withimageset=yes imageset="$INSTRUME
 evselect table="$INSTRUMENT"_filt_time.fits withimageset=yes imageset="$INSTRUMENT"-all.fits imagebinning=binSize xcolumn=X ximagebinsize=$BINSIZE ycolumn=Y yimagebinsize=$BINSIZE filtertype=expression expression='(FLAG == 0)&&(PI in [300:10000])' >> "$INSTRUMENT"_image.log
 
 # Creating an exposure map
-eexpmap imageset="$INSTRUMENT"-h.fits attitudeset=attitude.fits eventset="$INSTRUMENT"_filt_time.fits expimageset="$INSTRUMENT"_expmap_2-10keV.fits pimin=2000 pimax=10000 > "$INSTRUMENT"_exposure map.log
+eexpmap imageset="$INSTRUMENT"-h.fits attitudeset=attitude.fits eventset="$INSTRUMENT"_filt_time.fits expimageset="$INSTRUMENT"_expmap_2-10keV.fits pimin=2000 pimax=10000 > "$INSTRUMENT"_exposure_map.log
 
 # ==========================================================================================
 # Source Finding
@@ -182,7 +182,7 @@ eexpmap imageset="$INSTRUMENT"-h.fits attitudeset=attitude.fits eventset="$INSTR
 if [ $INSTRUMENT == "pn" ]; then
     python $DIR/pn_region_select.py $MARGIN1 $MARGIN2 $SOURCE_MAX > pn_region_select.log
 else
-    python $DIR/mos_region_select.py --not-interactive -i "$INSTRUMENT"-all.fits -e ""$INSTRUMENT"_expmap_2-10keV.fits" --source-radius $SRC_RAD --instrument $INSTRUMENT --target-mode $TARGET_MODE --back-mode $BACK_MODE --source-mode $SOURCE_MODE --back-radius $BGD_RAD "$INSTRUMENT"_region_select.log
+    python $DIR/mos_region_select.py --not-interactive -i "$INSTRUMENT"-all.fits -e ""$INSTRUMENT"_expmap_2-10keV.fits" --source-radius $SRC_RAD --instrument $INSTRUMENT --target-mode $TARGET_MODE --back-mode $BACK_MODE --source-mode $SOURCE_MODE --back-radius $BGD_RAD > "$INSTRUMENT"_region_select.log
 fi
 
 mapfile -t SRC_REGFILE < "$INSTRUMENT"_source.reg
@@ -266,12 +266,6 @@ cp bkg_pi.fits ../PRODUCTS/"$OBS_ID"_"$INSTRUMENT"_bkg_pi.fits
 cp "$INSTRUMENT"_rmf.fits ../PRODUCTS/"$OBS_ID"_"$INSTRUMENT"_rmf.fits
 cp "$INSTRUMENT"_arf.fits ../PRODUCTS/"$OBS_ID"_"$INSTRUMENT"_arf.fits
 cp "$INSTRUMENT"_expmap_2-10keV.fits ../PRODUCTS/"$INSTRUMENT"_expmap_2-10keV.fits
-
-# Making a folder for the logs
-mkdir ../LOGS
-
-# Copying over log files
-cp *.log ../LOGS/
 
 # Enter the products directory
 cd ../PRODUCTS
