@@ -169,8 +169,8 @@ Afe_prior =             sampling.priorNormal(sampling.sampling_params["Afe"].val
 # Ecut_prior =            sampling.priorNormal(sampling.sampling_params["Ecut"].value, 1e1)
 refl_frac_prior =       sampling.priorNormal(sampling.sampling_params["refl_frac"].value, 1e1)
 norm_relxill_prior =    sampling.priorNormal(sampling.sampling_params["norm_relxill"].value, 1e0)
-# Sigma_prior =           sampling.priorNormal(sampling.sampling_params["norm_gaussian"].value, 1e0)
-norm_gaussian_prior =   sampling.priorNormal(sampling.sampling_params["Sigma"].value, 1e-1)
+# Sigma_prior =           sampling.priorNormal(sampling.sampling_params["Sigma"].value, 1e0)
+norm_gaussian_prior =   sampling.priorNormal(sampling.sampling_params["norm_gaussian"].value, 1e-1)
 
 my_priors = {
     "nH": nH_prior,
