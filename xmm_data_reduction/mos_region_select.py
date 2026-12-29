@@ -279,15 +279,6 @@ else:
 target_x = float(target["x_centroid"])
 target_y = float(target["y_centroid"])
 
-# Selecting the source region
-source_radius = source_selector(
-    image, exposure, target_x, target_y, selected_positions, background_radius, target_area
-)
-
-print("\nSelected source region:")
-print("Centre:", target_x, target_y)
-print("Radius:", source_radius, "pixels")
-
 # ==========================================================================================
 # Finding the real world coordinates of the source
 # ==========================================================================================
@@ -430,6 +421,15 @@ print("\nSelected background circle:")
 print("Centre:", background_x, background_y)
 print("Radius:", background_radius, "pixels")
 print("Distance from target:", round(distances[best_index], 2), "pixels")
+
+# Selecting the source region
+source_radius = source_selector(
+    image, exposure, target_x, target_y, selected_positions, background_radius, target_area
+)
+
+print("\nSelected source region:")
+print("Centre:", target_x, target_y)
+print("Radius:", source_radius, "pixels")
 
 # ==========================================================================================
 # Writing region files

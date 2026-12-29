@@ -144,12 +144,13 @@ fi
 # ==========================================================================================
 
 # Running pipelines
-bash $DIR/Pipelines.sh > pipeline.log
+mkdir ../PROC
+bash $DIR/Pipelines.sh > ../PROC/pipeline.log
+
+cd ../PROC
 
 # Running the python script to determine GTI filters
 python $DIR/GTIFilter.py $SIGMA
-
-cd ../PROC
 
 # Running image and spectrum extraction
 if [ "$INSTRUMENT" == "pn" ]; then
@@ -161,3 +162,15 @@ elif [ "$INSTRUMENT" == "all" ]; then
 else
     bash $DIR/Extraction.sh -o $OBS_ID -i $INSTRUMENT --back-mode $BACK_MODE --source-mode $SOURCE_MODE --target-mode $TARGET_MODE --source-radius $SRC_RAD --back-radius $BGD_RAD > "$INSTRUMENT"_extraction.log
 fi
+
+# Making a folder for the logs
+mkdir ../LOGS
+
+# Copying over log files
+cp *.log ../LOGS/
+
+date=$(date '+%Y-%m-%d')
+mkdir ../$date
+mv ../PRO* ../$date/
+mv ../DIAGNOSTICS ../$date/
+mv ../LOGS ../$date/
